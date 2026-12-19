@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bluesky Saver
+Comment=Archive your Bluesky photos and videos
+Exec=bluesky-saver
+Icon=bluesky-saver
+StartupWMClass=bluesky-saver
+Terminal=false
+Categories=Network;Utility;

@@ -1,0 +1,26 @@
+[package]
+name = "bluesky-saver"
+version = "1.0.0"
+edition = "2021"
+description = "Native Bluesky media archive client for Linux"
+
+[dependencies]
+eframe = { version = "0.29", features = ["default_fonts"] }
+egui_extras = { version = "0.29", default-features = false, features = ["svg"] }
+material-colors = "0.4"
+reqwest = { version = "0.12", features = ["json", "stream", "rustls-tls"], default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "io-util", "process", "sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+rfd = "0.15"
+futures-util = "0.3"
+rusqlite = { version = "0.32", features = ["bundled"] }
+dirs = "5"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
