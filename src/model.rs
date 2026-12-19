@@ -7,6 +7,7 @@ use std::sync::mpsc::Sender;
 pub enum Source {
     Bookmarks,
     Likes,
+    User,
 }
 
 impl Source {
@@ -14,6 +15,7 @@ impl Source {
         match self {
             Source::Bookmarks => "Bookmarks",
             Source::Likes => "Likes",
+            Source::User => "User",
         }
     }
 
@@ -21,6 +23,7 @@ impl Source {
         match self {
             Source::Bookmarks => "bookmark",
             Source::Likes => "like",
+            Source::User => "user",
         }
     }
 }
@@ -98,10 +101,7 @@ impl MediaItem {
     }
 
     pub fn file_name(&self) -> String {
-        let when = self
-            .added
-            .with_timezone(&chrono::Local)
-            .format("%Y%m%d-%H%M%S");
+        let when = self.added.with_timezone(&chrono::Local).format("%Y%m%d-%H%M%S");
         let record = self.uri.rsplit('/').next().unwrap_or("post");
         format!(
             "{}_{}_{}_{}.{}",
@@ -117,13 +117,7 @@ impl MediaItem {
 pub fn sanitize(value: &str) -> String {
     let cleaned: String = value
         .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
     if cleaned.is_empty() {
         "unknown".into()
@@ -156,24 +150,15 @@ pub struct Notice {
 
 impl Notice {
     pub fn info(text: impl Into<String>) -> Self {
-        Self {
-            kind: NoticeKind::Info,
-            text: text.into(),
-        }
+        Self { kind: NoticeKind::Info, text: text.into() }
     }
 
     pub fn success(text: impl Into<String>) -> Self {
-        Self {
-            kind: NoticeKind::Success,
-            text: text.into(),
-        }
+        Self { kind: NoticeKind::Success, text: text.into() }
     }
 
     pub fn error(text: impl Into<String>) -> Self {
-        Self {
-            kind: NoticeKind::Error,
-            text: text.into(),
-        }
+        Self { kind: NoticeKind::Error, text: text.into() }
     }
 }
 
@@ -185,11 +170,7 @@ pub enum UiMsg {
     Items(Source, Vec<MediaItem>),
     Preview(String, egui::ColorImage),
     PreviewFailed(String),
-    DownloadProgress {
-        done: usize,
-        total: usize,
-        label: String,
-    },
+    DownloadProgress { done: usize, total: usize, label: String },
     Finished(Notice),
     Failed(String),
     Folder(String),

@@ -90,9 +90,7 @@ impl Icon {
 
     pub fn paint(self, ui: &Ui, rect: Rect, color: Color32) {
         let (name, svg) = self.data();
-        let px = (rect.width() * ui.ctx().pixels_per_point())
-            .round()
-            .max(1.0) as u32;
+        let px = (rect.width() * ui.ctx().pixels_per_point()).round().max(1.0) as u32;
         let uri = format!("bytes://m3-{name}-{px}.svg");
         Image::from_bytes(uri, svg.as_bytes())
             .fit_to_exact_size(rect.size())

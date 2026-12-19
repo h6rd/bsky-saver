@@ -16,7 +16,7 @@ mkdir -p "dist/$NAME"
 install -m755 "$BIN" "dist/$NAME/bluesky-saver"
 install -m755 scripts/install.sh "dist/$NAME/install.sh"
 install -m644 bluesky-saver.desktop bluesky-saver.svg README.md "dist/$NAME/"
-install -m644 assets/fonts/LICENSE-Roboto.txt "dist/$NAME/"
+install -m644 assets/fonts/LICENSE-Flex.txt "dist/$NAME/"
 
 tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
 (cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")

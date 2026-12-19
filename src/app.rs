@@ -59,6 +59,8 @@ pub struct App {
     pub date_from: String,
     pub date_to: String,
     pub folder: String,
+    pub user_input: String,
+    pub user_actor: String,
 
     pub items: Vec<MediaItem>,
     pub view: Vec<usize>,
@@ -89,12 +91,7 @@ pub fn parse_date(text: &str, end_of_day: bool) -> Result<Option<DateTime<Utc>>,
     let date = NaiveDate::parse_from_str(text, "%Y-%m-%d")
         .or_else(|_| NaiveDate::parse_from_str(text, "%d.%m.%Y"))
         .map_err(|_| ())?;
-    let naive = if end_of_day {
-        date.and_hms_opt(23, 59, 59)
-    } else {
-        date.and_hms_opt(0, 0, 0)
-    }
-    .ok_or(())?;
+    let naive = if end_of_day { date.and_hms_opt(23, 59, 59) } else { date.and_hms_opt(0, 0, 0) }.ok_or(())?;
     let local = Local.from_local_datetime(&naive).earliest().ok_or(())?;
     Ok(Some(local.with_timezone(&Utc)))
 }
@@ -106,12 +103,9 @@ impl App {
 
         let paths = Paths::new();
         let prefs = store::load_prefs(&paths.prefs);
-        let dark = prefs.dark_theme.unwrap_or_else(|| {
-            cc.egui_ctx
-                .system_theme()
-                .map(|t| t == egui::Theme::Dark)
-                .unwrap_or(true)
-        });
+        let dark = prefs
+            .dark_theme
+            .unwrap_or_else(|| cc.egui_ctx.system_theme().map(|t| t == egui::Theme::Dark).unwrap_or(true));
         let session = store::load_session(&paths.session);
         let (tx, rx) = mpsc::channel();
         let rt = tokio::runtime::Builder::new_multi_thread()
@@ -135,10 +129,7 @@ impl App {
             bus: Bus::new(tx, cc.egui_ctx.clone()),
             rx,
             paths,
-            handle: session
-                .as_ref()
-                .map(|s| s.handle.clone())
-                .unwrap_or_default(),
+            handle: session.as_ref().map(|s| s.handle.clone()).unwrap_or_default(),
             password: String::new(),
             server: String::new(),
             show_password: false,
@@ -151,6 +142,8 @@ impl App {
             date_from: String::new(),
             date_to: String::new(),
             folder,
+            user_input: String::new(),
+            user_actor: String::new(),
             items: Vec::new(),
             view: Vec::new(),
             view_dirty: true,
@@ -234,10 +227,7 @@ impl App {
             .collect();
         view.sort_by(|&a, &b| {
             let (x, y) = (&self.items[a], &self.items[b]);
-            x.added
-                .cmp(&y.added)
-                .then_with(|| x.uri.cmp(&y.uri))
-                .then_with(|| x.index.cmp(&y.index))
+            x.added.cmp(&y.added).then_with(|| x.uri.cmp(&y.uri)).then_with(|| x.index.cmp(&y.index))
         });
         if self.newest_first {
             view.reverse();
@@ -283,34 +273,37 @@ impl App {
         if self.busy() {
             return;
         }
-        let Some(session) = self.session.clone() else {
-            return;
+        let Some(session) = self.session.clone() else { return };
+        let actor = if self.source == Source::User {
+            match api::parse_actor(&self.user_input) {
+                Some(actor) => Some(actor),
+                None => {
+                    self.notice = Notice::error("Enter a handle or a profile link");
+                    return;
+                }
+            }
+        } else {
+            None
         };
+        if let Some(actor) = &actor {
+            self.user_actor = actor.clone();
+        }
         self.job = Job::Fetching;
-        self.notice = Notice::info(format!(
-            "Loading list: {}…",
-            self.source.label().to_lowercase()
-        ));
-        let (client, bus, source, db) = (
-            self.client.clone(),
-            self.bus.clone(),
-            self.source,
-            self.paths.db.clone(),
-        );
+        self.notice = Notice::info(format!("Loading list: {}…", self.source.label().to_lowercase()));
+        let (client, bus, source, db) = (self.client.clone(), self.bus.clone(), self.source, self.paths.db.clone());
         self.rt.spawn(async move {
             let mut authed = api::Authed::new(client, bus.clone(), session);
-            match api::fetch_media(&mut authed, source, &bus).await {
+            let result = match &actor {
+                Some(actor) => api::fetch_user_media(&mut authed, actor, &bus).await,
+                None => api::fetch_media(&mut authed, source, &bus).await,
+            };
+            match result {
                 Ok(items) => {
                     let cached = items.clone();
-                    let _ = tokio::task::spawn_blocking(move || {
-                        store::replace_cache(&db, source, &cached)
-                    })
-                    .await;
+                    let _ = tokio::task::spawn_blocking(move || store::replace_cache(&db, source, &cached)).await;
                     bus.send(UiMsg::Items(source, items));
                 }
-                Err(ApiError::SessionExpired) => {
-                    bus.send(UiMsg::SessionLost(ApiError::SessionExpired.to_string()))
-                }
+                Err(ApiError::SessionExpired) => bus.send(UiMsg::SessionLost(ApiError::SessionExpired.to_string())),
                 Err(e) => bus.send(UiMsg::Failed(e.to_string())),
             }
         });
@@ -330,10 +323,7 @@ impl App {
         Ok((from, to))
     }
 
-    pub fn matching(
-        &self,
-        mode: DownloadMode,
-    ) -> Result<impl Iterator<Item = &MediaItem> + '_, String> {
+    pub fn matching(&self, mode: DownloadMode) -> Result<impl Iterator<Item = &MediaItem> + '_, String> {
         let (from, to) = match mode {
             DownloadMode::All => self.date_range()?,
             DownloadMode::Selected => (None, None),
@@ -346,10 +336,7 @@ impl App {
                 DownloadMode::All => true,
                 DownloadMode::Selected => self.selected.contains(&x.id),
             })
-            .filter(move |x| {
-                from.map(|d| x.added >= d).unwrap_or(true)
-                    && to.map(|d| x.added <= d).unwrap_or(true)
-            }))
+            .filter(move |x| from.map(|d| x.added >= d).unwrap_or(true) && to.map(|d| x.added <= d).unwrap_or(true)))
     }
 
     pub fn download_set(&self, mode: DownloadMode) -> Result<Vec<MediaItem>, String> {
@@ -384,8 +371,7 @@ impl App {
         self.notice = Notice::info(format!("Queued: {}", items.len()));
         self.save_prefs();
         let (client, bus) = (self.client.clone(), self.bus.clone());
-        self.rt
-            .spawn(download::run(client, items, folder, flag, bus));
+        self.rt.spawn(download::run(client, items, folder, flag, bus));
     }
 
     pub fn stop_download(&mut self) {
@@ -427,8 +413,7 @@ impl App {
 
     pub fn evict_previews(&mut self, visible: &HashSet<String>) {
         if self.previews.len() > 600 {
-            self.previews
-                .retain(|id, p| matches!(p, Preview::Loading) || visible.contains(id));
+            self.previews.retain(|id, p| matches!(p, Preview::Loading) || visible.contains(id));
         }
     }
 
@@ -444,9 +429,7 @@ impl App {
                     self.handle = session.handle.clone();
                     self.notice = match saved {
                         Ok(()) => Notice::success(format!("Signed in as @{}", session.handle)),
-                        Err(e) => Notice::error(format!(
-                            "Signed in, but the session could not be saved: {e}"
-                        )),
+                        Err(e) => Notice::error(format!("Signed in, but the session could not be saved: {e}")),
                     };
                     self.session = Some(session);
                     self.password.clear();
@@ -466,8 +449,7 @@ impl App {
                 UiMsg::Items(source, items) => {
                     self.job = Job::Idle;
                     if source == self.source {
-                        self.notice =
-                            Notice::success(format!("Media files found: {}", items.len()));
+                        self.notice = Notice::success(format!("Media files found: {}", items.len()));
                         self.items = items;
                         self.from_cache = false;
                         self.selected.clear();
@@ -477,11 +459,7 @@ impl App {
                 }
                 UiMsg::Preview(id, image) => {
                     self.loading = self.loading.saturating_sub(1);
-                    let texture = ctx.load_texture(
-                        format!("preview-{id}"),
-                        image,
-                        egui::TextureOptions::LINEAR,
-                    );
+                    let texture = ctx.load_texture(format!("preview-{id}"), image, egui::TextureOptions::LINEAR);
                     self.previews.insert(id, Preview::Ready(texture));
                 }
                 UiMsg::PreviewFailed(id) => {

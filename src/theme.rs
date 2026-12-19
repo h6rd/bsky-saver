@@ -1,6 +1,4 @@
-use eframe::egui::{
-    self, Color32, FontData, FontDefinitions, FontFamily, FontId, Rounding, Stroke, TextStyle,
-};
+use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, Rounding, Stroke, TextStyle};
 use material_colors::{color::Argb, theme::ThemeBuilder};
 
 pub const ACCENTS: [(&str, u32); 6] = [
@@ -53,11 +51,7 @@ impl Palette {
         let seed = ACCENTS[accent.min(ACCENTS.len() - 1)].1;
         let source = Argb::new(255, (seed >> 16) as u8, (seed >> 8) as u8, seed as u8);
         let theme = ThemeBuilder::with_source(source).build();
-        let s = if dark {
-            &theme.schemes.dark
-        } else {
-            &theme.schemes.light
-        };
+        let s = if dark { &theme.schemes.dark } else { &theme.schemes.light };
         Self {
             dark,
             primary: rgb(s.primary),
@@ -68,16 +62,8 @@ impl Palette {
             on_secondary_container: rgb(s.on_secondary_container),
             tertiary_container: rgb(s.tertiary_container),
             on_tertiary_container: rgb(s.on_tertiary_container),
-            success_container: if dark {
-                Color32::from_rgb(0x1B, 0x45, 0x2A)
-            } else {
-                Color32::from_rgb(0xC8, 0xEF, 0xCF)
-            },
-            on_success_container: if dark {
-                Color32::from_rgb(0xBD, 0xF2, 0xC6)
-            } else {
-                Color32::from_rgb(0x0A, 0x2E, 0x17)
-            },
+            success_container: if dark { Color32::from_rgb(0x1B, 0x45, 0x2A) } else { Color32::from_rgb(0xC8, 0xEF, 0xCF) },
+            on_success_container: if dark { Color32::from_rgb(0xBD, 0xF2, 0xC6) } else { Color32::from_rgb(0x0A, 0x2E, 0x17) },
             error: rgb(s.error),
             on_error: rgb(s.on_error),
             error_container: rgb(s.error_container),
@@ -117,21 +103,13 @@ pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
         "roboto".into(),
-        FontData::from_static(include_bytes!(
-            "../assets/fonts/GoogleSansFlex_120pt-Regular.ttf"
-        )),
+        FontData::from_static(include_bytes!("../assets/fonts/GoogleSansFlex_120pt-Regular.ttf")),
     );
     fonts.font_data.insert(
         "roboto-medium".into(),
-        FontData::from_static(include_bytes!(
-            "../assets/fonts/GoogleSansFlex_120pt-Medium.ttf"
-        )),
+        FontData::from_static(include_bytes!("../assets/fonts/GoogleSansFlex_120pt-Medium.ttf")),
     );
-    let fallback = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
+    let fallback = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let mut regular = vec!["roboto".to_string()];
     regular.extend(fallback.iter().cloned());
     let mut strong = vec!["roboto-medium".to_string(), "roboto".to_string()];
@@ -144,17 +122,9 @@ pub fn install_fonts(ctx: &egui::Context) {
 pub fn apply(ctx: &egui::Context, p: &Palette) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("m3-palette"), *p));
 
-    ctx.set_theme(if p.dark {
-        egui::ThemePreference::Dark
-    } else {
-        egui::ThemePreference::Light
-    });
+    ctx.set_theme(if p.dark { egui::ThemePreference::Dark } else { egui::ThemePreference::Light });
 
-    let mut v = if p.dark {
-        egui::Visuals::dark()
-    } else {
-        egui::Visuals::light()
-    };
+    let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.dark_mode = p.dark;
     v.override_text_color = None;
     v.hyperlink_color = p.primary;
@@ -199,13 +169,7 @@ pub fn apply(ctx: &egui::Context, p: &Palette) {
     w.open.weak_bg_fill = p.surface_highest;
     w.open.bg_stroke = Stroke::NONE;
     w.open.fg_stroke = Stroke::new(1.0_f32, p.on_surface);
-    for state in [
-        &mut w.noninteractive,
-        &mut w.inactive,
-        &mut w.hovered,
-        &mut w.active,
-        &mut w.open,
-    ] {
+    for state in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
         state.rounding = Rounding::same(12.0);
     }
     ctx.set_visuals(v);
@@ -216,22 +180,10 @@ pub fn apply(ctx: &egui::Context, p: &Palette) {
     style.spacing.interact_size = egui::vec2(40.0, 40.0);
     style.spacing.scroll = egui::style::ScrollStyle::floating();
     style.interaction.tooltip_delay = 0.4;
-    style
-        .text_styles
-        .insert(TextStyle::Heading, FontId::new(24.0, medium()));
-    style
-        .text_styles
-        .insert(TextStyle::Body, FontId::new(14.0, FontFamily::Proportional));
-    style
-        .text_styles
-        .insert(TextStyle::Button, FontId::new(14.0, medium()));
-    style.text_styles.insert(
-        TextStyle::Small,
-        FontId::new(12.0, FontFamily::Proportional),
-    );
-    style.text_styles.insert(
-        TextStyle::Monospace,
-        FontId::new(13.0, FontFamily::Monospace),
-    );
+    style.text_styles.insert(TextStyle::Heading, FontId::new(24.0, medium()));
+    style.text_styles.insert(TextStyle::Body, FontId::new(14.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Button, FontId::new(14.0, medium()));
+    style.text_styles.insert(TextStyle::Small, FontId::new(12.0, FontFamily::Proportional));
+    style.text_styles.insert(TextStyle::Monospace, FontId::new(13.0, FontFamily::Monospace));
     ctx.set_style(style);
 }
